@@ -176,18 +176,19 @@ void si14tp_gpio_init(void)
 uint8_t si14tp_check(void)
 {
     uint8_t temp;
+
     si14tp_write_reg(Sense1, 0xAA);
 
-    // si14tp_read_reg(Sense1, &a);
+    si14tp_read_reg(Sense1, &temp);
 
-    temp = si14tp_read_reg(Sense1, &temp);
-    ESP_LOGI(TAG, "SI14TP Check: read Sense1 = 0x%02X", temp);
+    ESP_LOGI(TAG, "Sense1 = 0x%02X", temp);
 
     if (temp == 0xAA)
     {
         si14tp_write_reg(Sense1, 0x77);
         return 0;
     }
+
     return 1;
 }
 
@@ -199,9 +200,9 @@ void si14tp_hard_reset(void)
 {
     gpio_set_level(SI14TP_RST_PIN, 0); // rst = 0
     vTaskDelay(pdMS_TO_TICKS(1));
-    gpio_set_level(SI14TP_RST_PIN, 1); // rst = 1
+    gpio_set_level(SI14TP_RST_PIN, 1); // rst = 1, 高电平复位
     vTaskDelay(pdMS_TO_TICKS(2));
-    gpio_set_level(SI14TP_RST_PIN, 0); // rst = 0
+    gpio_set_level(SI14TP_RST_PIN, 0); // rst = 0 
     vTaskDelay(pdMS_TO_TICKS(1));
 }
 

@@ -112,155 +112,45 @@ static esp_err_t si14tp_irq_init(void)
     return ESP_OK;
 }
 
+static int si14tp_parse_touch(uint8_t *buf)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        for (int j = 0; j < 4; j++)
+        {
+            int key = i * 4 + j + 1;
+
+            if (key > 14)
+                return 0;
+
+            if (((buf[i] >> (j * 2)) & 0x03) != 0)
+            {
+                return key;
+            }
+        }
+    }
+    return 0;
+}
+
 void si14tp_task(void *arg)
 {
     while (1)
     {
-        // 等待触摸中断信号
-        if (xSemaphoreTake(si14tp_semaphore, portMAX_DELAY) == pdTRUE)
+        if (xSemaphoreTake(si14tp_semaphore, portMAX_DELAY))
         {
-
             vTaskDelay(pdMS_TO_TICKS(1));
 
-            si14tp_read_output_data(); // 读取Output的值
+            si14tp_read_output_data();
 
-            if ((data_buf[0] & 0x03) != 0)
-                flag = 1;
-            if (((data_buf[0] >> 2) & 0x03) != 0)
-                flag = 2;
-            if (((data_buf[0] >> 4) & 0x03) != 0)
-                flag = 3;
-            if (((data_buf[0] >> 6) & 0x03) != 0)
-                flag = 4;
+            int key = si14tp_parse_touch(data_buf);
 
-            if ((data_buf[1] & 0x03) != 0)
-                flag = 5;
-            if (((data_buf[1] >> 2) & 0x03) != 0)
-                flag = 6;
-            if (((data_buf[1] >> 4) & 0x03) != 0)
-                flag = 7;
-            if (((data_buf[1] >> 6) & 0x03) != 0)
-                flag = 8;
-
-            if ((data_buf[2] & 0x03) != 0)
-                flag = 9;
-            if (((data_buf[2] >> 2) & 0x03) != 0)
-                flag = 10;
-            if (((data_buf[2] >> 4) & 0x03) != 0)
-                flag = 11;
-            if (((data_buf[2] >> 6) & 0x03) != 0)
-                flag = 12;
-
-            if ((data_buf[3] & 0x03) != 0)
-                flag = 13;
-            if (((data_buf[3] >> 2) & 0x03) != 0)
-                flag = 14;
-
-            switch (flag)
+            if (key > 0)
             {
-            case 1:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T1 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 2:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T2 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 3:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T3 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 4:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T4 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 5:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T5 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 6:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T6 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 7:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T7 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 8:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T8 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 9:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T9 TOUCH  \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 10:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T10 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 11:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T11 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 12:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T12 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 13:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T13 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
-            case 14:
-            {
-                flag = 0;
-                ESP_LOGI(TAG, "T14 TOUCH \r\n");
-                // GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-                break;
-            }
+                ESP_LOGI(TAG, "T%d TOUCH", key);
             }
         }
     }
 }
-
 // -------------------------- 主函数 --------------------------
 void app_main(void)
 {
@@ -287,37 +177,31 @@ void app_main(void)
     {
         goto app_exit;
     }
-
     gpio_set_level(SI14TP_IIC_EN, 0); // 使能SI14TP I2C接口，低电平使能
-    vTaskDelay(pdMS_TO_TICKS(500));
-    // while (si14tp_check())
-    // {
-    //     vTaskDelay(pdMS_TO_TICKS(500));
-    //     if (times > 5)
-    //     {
-    //         ESP_LOGI(TAG, "SI14TP not detected after multiple attempts, resetting...");
-    //         si14tp_hard_reset();
-    //         times = 0;
-    //     }
-    //     else
-    //     {
-    //         times++;
-    //     }
-    // }
+
+    while (si14tp_check())
+    {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        if (times > 5)
+        {
+            ESP_LOGI(TAG, "SI14TP not detected after multiple attempts, resetting...");
+            si14tp_hard_reset();
+            times = 0;
+        }
+        else
+        {
+            times++;
+        }
+    }
 
     ESP_LOGI(TAG, "SI14TP detected successfully!");
 
     si14tp_hard_reset();              // 硬复位确保进入正常工作状态
     si14tp_init();                    // 重新初始化配置寄存器
     gpio_set_level(SI14TP_IIC_EN, 1); // 失能SI14TP I2C接口
-    ESP_LOGI(TAG, "SI14TP initialization complete, starting touch event handling...");
-    gpio_install_isr_service(0);
-    gpio_isr_handler_add(SI14TP_INT_PIN, si14tp_irq_handler, (void *)SI14TP_INT_PIN);
-    ESP_LOGI(TAG, "SI14TP IRQ handler added, creating touch task...");
     xTaskCreate(si14tp_task, "si14tp_task", 2048, NULL, 10, NULL);
-    ESP_LOGI(TAG, "SI14TP touch demo setup complete, waiting for touch events...");
-
-app_exit: // 为什么它默认执行？
+    return;
+app_exit:
     // 清理资源
     i2c_master_deinit();
     if (si14tp_semaphore != NULL)
